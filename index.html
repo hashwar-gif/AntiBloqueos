@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, orientation=landscape">
+    <title>Desbloqueos Bolivia 2026 - Mobile Edition</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root { --real-vh: 1vh; }
+        body { 
+            background-color: #000; 
+            margin: 0; padding: 0; 
+            height: calc(var(--real-vh) * 100); 
+            width: 100vw; 
+            display: flex; justify-content: center; align-items: center; 
+            overflow: hidden; 
+            font-family: 'Share Tech Mono', monospace; 
+            position: fixed; 
+        }
+        
+        #game-wrapper { 
+            position: relative; 
+            width: 100vw; 
+            height: 100%; 
+            max-width: 1000px; 
+            display: flex; 
+            flex-direction: column;
+            background: #000; 
+            overflow: hidden; 
+        }
+
+        /* MODO HORIZONTAL (LANDSCAPE) */
+        @media (orientation: landscape) {
+            #game-wrapper { flex-direction: row; align-items: center; }
+            #canvas-container { flex-grow: 1; height: 100%; position: relative; display: flex; align-items: center; }
+            canvas#gameCanvas { aspect-ratio: 2/1; width: auto; height: 100%; max-width: 100%; max-height: 100%; margin: 0 auto; }
+            .mobile-controls { 
+                position: absolute; bottom: 0; left: 0; width: 100%; padding: 20px; 
+                display: none; justify-content: space-between; z-index: 200; pointer-events: none; 
+            }
+        }
+
+        /* MODO VERTICAL (PORTRAIT - ESTILO GAMEBOY) */
+        @media (orientation: portrait) {
+            #game-wrapper { flex-direction: column; }
+            #canvas-container { width: 100%; height: 45%; display: flex; align-items: flex-end; background: #000; border-bottom: 4px solid #333; position: relative; }
+            canvas#gameCanvas { width: 100%; height: auto; aspect-ratio: 2/1; image-rendering: pixelated; }
+            .mobile-controls { 
+                display: flex !important; flex-grow: 1; width: 100%; 
+                background: #1a1a1a; flex-direction: column; justify-content: center; align-items: center; gap: 20px;
+                padding: 15px; border-top: 4px solid #333; pointer-events: auto;
+            }
+            .ctrl-group { display: flex; gap: 15px; width: 100%; justify-content: space-around; }
+            .ctrl-btn { width: 65px; height: 65px; font-size: 1.8rem; border-width: 3px; background: #333; box-shadow: 0 4px 0 #000; }
+            
+            .game-overlay { height: 100% !important; }
+            #main-hud { top: 10px !important; }
+        }
+
+        #canvas-container { position: relative; overflow: hidden; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        canvas { display: block; image-rendering: pixelated; background: #000; }
+        
+        .title-red { 
+            font-family: 'Black Ops One', system-ui; 
+            font-size: clamp(1.5rem, 10vw, 4rem); 
+            animation: glitch-color 3s infinite; 
+            margin: 0; 
+            line-height: 1.1; 
+            letter-spacing: clamp(2px, 1.5vw, 8px); 
+            text-shadow: 
+                1px 1px 0px #700,
+                2px 2px 0px #600,
+                3px 3px 0px #500,
+                6px 6px 15px rgba(0,0,0,1);
+            font-weight: 900;
+            text-transform: uppercase;
+            width: 100%;
+            display: block;
+        }
+        .title-red .anti { color: #ffffff; }
+        .title-red .bloqueos { color: #ff0000; }
+        .title-white { 
+            color: #ffffff; 
+            font-family: 'Share Tech Mono', monospace; 
+            font-size: clamp(0.6rem, 3.5vw, 1.4rem); 
+            letter-spacing: clamp(4px, 2vw, 15px); 
+            text-transform: uppercase; 
+            margin: 5px 0 0 0; 
+            text-shadow: 
+                1px 1px 0px #888,
+                2px 2px 0px #666,
+                3px 3px 0px #444,
+                4px 4px 10px rgba(0,0,0,0.8);
+            font-weight: 900;
+            width: 100%;
+            display: block;
+        }
+        
+        .game-ui-overlay { position: absolute; top: 5px; left: 5px; right: 5px; pointer-events: none; z-index: 100; }
+        .stat-badge { background: rgba(0, 0, 0, 0.7); border: 1px solid #00ff00; color: #00ff00; padding: 2px 8px; border-radius: 4px; font-size: 0.6rem; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(5px); margin-bottom: 2px; }
+        .health-container { width: 60px; height: 8px; background: #222; border: 1px solid #fff; overflow: hidden; }
+        #health-fill { height: 100%; background: #f00; width: 100%; transition: width 0.3s; }
+        
+        .mobile-controls { pointer-events: none; }
+        .ctrl-btn { 
+            background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(0, 255, 255, 0.4); 
+            border-radius: 50%; color: #fff; display: flex; justify-content: center; align-items: center; 
+            touch-action: manipulation; pointer-events: auto; user-select: none;
+        }
+
+        .game-overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0, 0, 0, 0.3); display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; z-index: 400; text-align: center; padding: 10px; 
+        }
+
+        #story-screen .container-fluid { height: 100%; display: flex; flex-direction: column; }
+        .story-text-box { 
+            height: 150px; min-height: 150px; background: rgba(0,0,0,0.8); border-top: 1px solid #0ff; 
+            padding: 15px; text-align: left; position: relative; backdrop-filter: blur(10px);
+        }
+
+        @keyframes glitch-color { 0% { text-shadow: 1px 0 #00ffff, -1px 0 #ff00ff; } 2% { text-shadow: 5px 0 #00ffff, -5px 0 #ff00ff; } 4% { text-shadow: 1px 0 #00ffff, -1px 0 #ff00ff; } 100% { text-shadow: 1px 0 #00ffff, -1px 0 #ff00ff; } }
+        .rebelion-tag { background: #ff0000; color: #000; padding: 1px 8px; font-weight: bold; font-size: clamp(0.6rem, 2.5vw, 0.8rem); transform: skew(-15deg); margin-top: 8px; box-shadow: 2px 2px 0 #fff; display: inline-block; }
+        
+        .char-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; width: 100%; max-width: 650px; padding: 0.5rem; justify-items: center; }
+        .char-card { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.4rem; cursor: pointer; transition: all 0.2s ease-in-out; display: flex; flex-direction: column; align-items: center; backdrop-filter: blur(5px); width: 100%; }
+        .char-card canvas { width: 55px; height: 85px; background: transparent; }
+        .char-card .badge { font-size: 0.35rem !important; }
+        
+        .premium-circle-btn {
+            width: 55px; height: 55px; background: linear-gradient(45deg, #ffd700, #ff8c00);
+            border: 3px solid #fff; border-radius: 50%; color: #000; font-weight: 900;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            cursor: pointer; box-shadow: 0 0 20px #ffd700; animation: pulse-gold 1.5s infinite;
+            position: absolute; top: 15px; right: 15px; z-index: 500;
+        }
+        @keyframes pulse-gold { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        .settings-btn {
+            position: absolute; bottom: 15px; left: 15px; z-index: 600;
+            width: 45px; height: 45px; background: rgba(0,0,0,0.6);
+            border: 2px solid #0ff; border-radius: 50%; color: #0ff;
+            display: none; justify-content: center; align-items: center;
+            cursor: pointer; font-size: 1.5rem; transition: all 0.3s;
+        }
+        .settings-btn:hover { background: #0ff; color: #000; transform: rotate(45deg); }
+
+        #settings-panel {
+            position: absolute; bottom: 70px; left: 15px; z-index: 600;
+            background: rgba(0,0,0,0.9); border: 1px solid #0ff; padding: 15px;
+            border-radius: 10px; display: none; flex-direction: column; gap: 12px;
+            backdrop-filter: blur(10px); min-width: 200px; box-shadow: 0 0 15px rgba(0,255,255,0.3);
+        }
+
+        /* MONOLITHIC TITLES RESPONSIVE */
+        .title-red { 
+            font-family: 'Black Ops One', system-ui; 
+            font-size: clamp(1.4rem, 9vw, 3.5rem); 
+            animation: glitch-color 3s infinite; 
+            margin: 0; 
+            line-height: 1.1; 
+            letter-spacing: clamp(1px, 1.2vw, 6px); 
+            text-shadow: 
+                1px 1px 0px #700,
+                2px 2px 0px #600,
+                3px 3px 0px #500,
+                6px 6px 15px rgba(0,0,0,1);
+            text-transform: uppercase;
+            width: 100%;
+            display: block;
+        }
+        .title-red .anti { color: #ffffff; }
+        .title-red .bloqueos { color: #ff0000; }
+        .title-white { 
+            color: #ffffff; 
+            font-family: 'Share Tech Mono', monospace; 
+            font-size: clamp(0.5rem, 3vw, 1.2rem); 
+            letter-spacing: clamp(3px, 1.8vw, 12px); 
+            text-transform: uppercase; 
+            margin: 5px 0 0 0; 
+            text-shadow: 
+                1px 1px 0px #888,
+                2px 2px 0px #666,
+                3px 3px 0px #444,
+                4px 4px 10px rgba(0,0,0,0.8);
+            font-weight: 900;
+            width: 100%;
+            display: block;
+        }
+
+        /* STAR WARS CREDITS */
+        #credits-screen { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 3000; perspective: 350px; overflow: hidden; }
+        #starfield { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0.5; animation: twinkle var(--duration) infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 1; transform: scale(1.2); } }
+        #credits-content { position: absolute; top: 100%; width: 100%; text-align: justify; color: #ffda44; font-family: 'Share Tech Mono', monospace; font-size: 1.4rem; line-height: 2; font-weight: bold; transform-origin: 50% 100%; transform: rotateX(25deg); padding: 0 15%; }
+        @keyframes crawl { 0% { top: 100%; transform: rotateX(25deg) translateY(0); } 100% { top: -250%; transform: rotateX(25deg) translateY(-800px); } }
+        .animate-crawl { animation: crawl 55s linear forwards; }
+
+        /* AUTH UI */
+        .auth-container { max-width: 450px; width: 90%; background: rgba(0, 15, 15, 0.95); border: 2px solid #0ff; padding: 25px; border-radius: 20px; box-shadow: 0 0 30px rgba(0, 255, 255, 0.3); backdrop-filter: blur(15px); border-top: 5px solid #0ff; }
+        .auth-input { background: rgba(0, 40, 40, 0.5) !important; border: 1px solid rgba(0, 255, 255, 0.3) !important; color: #0ff !important; margin-bottom: 10px !important; font-family: 'Share Tech Mono', monospace; }
+        .auth-btn { background: linear-gradient(45deg, #008888, #00ffff); border: none; color: #000; font-weight: 900; width: 100%; padding: 12px; border-radius: 10px; }
+
+        /* LOGIN / REGISTRO UI */
+        .auth-container {
+            max-width: 450px; background: rgba(0, 15, 15, 0.95);
+            border: 2px solid #0ff; padding: 30px; border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3); backdrop-filter: blur(15px);
+            border-top: 5px solid #0ff;
+        }
+        .auth-input {
+            background: rgba(0, 40, 40, 0.5) !important; border: 1px solid rgba(0, 255, 255, 0.3) !important;
+            color: #0ff !important; font-family: 'Share Tech Mono', monospace; margin-bottom: 10px !important;
+        }
+        .auth-btn {
+            background: linear-gradient(45deg, #008888, #00ffff); border: none; color: #000;
+            font-weight: 900; width: 100%; padding: 12px; border-radius: 10px;
+        }
+
+        /* STAR WARS CREDITS */
+        #credits-screen {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 3000; perspective: 350px; overflow: hidden;
+        }
+        #starfield { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0.5; animation: twinkle var(--duration) infinite; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 1; transform: scale(1.2); } }
+        #credits-content {
+            position: absolute; top: 100%; width: 100%; text-align: justify; color: #ffda44;
+            font-family: 'Share Tech Mono', monospace; font-size: 1.4rem; line-height: 2;
+            font-weight: bold; transform-origin: 50% 100%; transform: rotateX(25deg); padding: 0 15%;
+        }
+        @keyframes crawl { 0% { top: 100%; transform: rotateX(25deg) translateY(0); } 100% { top: -250%; transform: rotateX(25deg) translateY(-800px); } }
+        .animate-crawl { animation: crawl 55s linear forwards; }
+        .music-ctrl-btn {
+            background: transparent; border: 1px solid #0ff; color: #0ff;
+            border-radius: 5px; padding: 2px 8px; cursor: pointer; transition: all 0.2s;
+            font-size: 0.8rem;
+        }
+        .music-ctrl-btn:hover { background: #0ff; color: #000; }
+        .track-info { font-size: 0.65rem; color: #fff; text-align: center; border-bottom: 1px solid rgba(0,255,255,0.2); padding-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+</head>
+<body class="bg-black text-white text-center">
+    <div id="game-wrapper">
+        <!-- STAR WARS CREDITS SCREEN -->
+        <div id="credits-screen">
+            <div id="starfield"></div>
+            <div id="credits-content">
+                <p style="text-align: center; font-size: 3rem; margin-bottom: 50px;">HASHWAR: REVELIÓN 2026</p>
+                <p style="text-align: center; color: #fff;">EPISODIO FINAL: LA PAZ DESEADA</p>
+                <p>Han pasado 44 días de resistencia. Este proyecto nació del caos de los bloqueos.</p>
+                <p>Agradecemos a Dios por darnos un día más para respirar y seguir vivos.</p>
+                <p>Gracias a la "inspiración" sarcástica de todo lo vivido; sin esa pausa forzada, este mundo no existiría.</p>
+                <p>El amor siempre prevalece sobre el odio. El diálogo es el único camino a la paz verdadera.</p>
+                <p style="text-align: center; margin-top: 50px;">--- INTEGRANTES ---<br>Joel Sandi (Líder)<br>ARIA & NEBULA (IA)<br>JDR-IA Studios (Música)</p>
+                <p style="text-align: center; margin-top: 50px;">--- DATOS DE MISIÓN ---<br>Desarrollo: 44 Días<br>Origen: La Paz, Bolivia</p>
+                <p style="text-align: center; margin-top: 100px; font-size: 1rem; color: #0ff;">REGISTRÁNDOTE EN EL SISTEMA CENTRAL...</p>
+            </div>
+        </div>
+        <!-- BOTÓN DE CONFIGURACIÓN (TUERQUITA) -->
+        <div class="settings-btn" onclick="toggleSettings()" id="settings-trigger">⚙️</div>
+        <div id="settings-panel">
+            <h6 class="text-info small fw-bold mb-0">REPRODUCTOR JDR-IA</h6>
+            <div id="current-track-name" class="track-info">Sin música</div>
+            
+            <div class="d-flex justify-content-between align-items-center gap-2">
+                <button class="music-ctrl-btn" onclick="changeTrack(-1)">⏮</button>
+                <button class="music-ctrl-btn" onclick="togglePlayPause()" id="play-pause-btn">⏸</button>
+                <button class="music-ctrl-btn" onclick="changeTrack(1)">⏭</button>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <span class="small" style="font-size: 0.6rem;">VOL</span>
+                <input type="range" class="form-range" id="bgm-volume" min="0" max="1" step="0.05" value="0.05" onchange="updateMusicVolume(this.value)">
+            </div>
+            <button class="btn btn-sm btn-outline-info w-100 mt-1" style="font-size: 0.6rem;" onclick="toggleSettings()">CERRAR</button>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="gameCanvas"></canvas>
+            
+            <audio id="bgm-player" loop></audio>
+            
+            <div class="game-ui-overlay d-none w-100 px-3 py-2 d-flex justify-content-between align-items-start" id="main-hud">
+                <div class="d-flex flex-column gap-1">
+                    <div class="stat-badge rounded border-success"><span class="fs-6">❤️</span><div class="health-container border-light"><div id="health-fill"></div></div></div>
+                    <div class="stat-badge rounded border-info"><span>🔫</span> <span id="ui-balas">40</span></div>
+                    <div class="stat-badge rounded border-warning text-warning"><span>💰</span> $<span id="ui-money">0</span></div>
+                </div>
+                <div id="player-title" class="rebelion-tag badge rounded-pill shadow-sm" style="position: absolute; left: 50%; transform: translateX(-50%) skew(-15deg); display: none; padding: 0.3rem 0.8rem;"></div>
+                
+                <div class="d-flex flex-column gap-1 align-items-end">
+                    <div class="stat-badge rounded border-danger text-danger fw-bold shadow-sm" style="font-size: 0.8rem;">⏱️ <span id="ui-timer">180</span>s</div>
+                    <div class="stat-badge rounded border-light"><span class="fw-bold" style="font-size: 0.5rem;">VÍVERES:</span> <span id="ui-viveres">0</span></div>
+                    <div class="stat-badge rounded border-light"><span class="fw-bold" style="font-size: 0.5rem;">GASOLINA:</span> <span id="ui-gasolina">0</span></div>
+                </div>
+            </div>
+
+            <div class="game-overlay d-none bg-black" id="story-screen" style="z-index: 500;">
+                <div class="container-fluid p-0">
+                    <div class="flex-grow-1 bg-black" style="border-bottom: 2px solid #0ff;">
+                        <canvas id="storyCanvas" width="800" height="250" style="width: 100%; height: 100%; object-fit: cover;"></canvas>
+                    </div>
+                    <div class="story-text-box">
+                        <h6 id="story-location" class="text-info fw-bold mb-1" style="font-size: 0.8rem; letter-spacing: 3px;">📍 LOCALIZACIÓN</h6>
+                        <hr class="border-info my-1 opacity-25">
+                        <div id="story-text" style="font-size: 0.85rem; line-height: 1.5;"></div>
+                        <div class="position-absolute bottom-0 end-0 p-3">
+                            <button class="btn btn-info text-black fw-bold px-3 py-1" onclick="skipStory()" style="font-size: 0.8rem;">
+                                CONTINUAR <kbd class="bg-black text-white ms-2">X</kbd>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="game-overlay" id="start-screen">
+                <div class="glitch-wrapper mb-3">
+                    <h1 class="title-red fw-bold"><span class="anti">ANTI</span><span class="bloqueos">BLOQUEOS</span></h1>
+                    <h1 class="title-white">BOLIVIA</h1>
+                </div>
+                <span class="rebelion-tag mb-3">VAMOS 44 DIAS EN BLOQUEOS</span>
+                <p class="text-info text-opacity-75 mb-4" style="letter-spacing: 0.3rem; font-size: 0.7rem;">SOBREVIVE A LA RESISTENCIA</p>
+                <button class="btn btn-outline-success btn-lg rounded-pill px-5 py-2 border-2 fw-bold" id="start-btn">EMPEZAR MISIÓN</button>
+                <div class="position-absolute bottom-0 mb-3 text-white text-opacity-25" style="font-size: 0.5rem;">© 2026 HASHWAR TECHNOLOGIES | JOEL SANDI - CREADOR</div>
+            </div>
+
+            <div class="game-overlay d-none bg-dark bg-opacity-75" id="char-selection-screen">
+                <div class="d-flex justify-content-between align-items-center w-100 px-4 mb-3">
+                    <h2 class="title-white h6 m-0 fw-bold" style="letter-spacing: 0.2rem;">SELECCIONA TU UNIDAD</h2>
+                </div>
+                <div class="char-grid container">
+                    <div class="char-card" onclick="openLevelSelection('pm')"><canvas id="preview-pm" width="100" height="150"></canvas><span class="badge bg-primary w-100 mt-1">P. Militar</span></div>
+                    <div class="char-card" onclick="openLevelSelection('policia_bol')"><canvas id="preview-policia_bol" width="100" height="150"></canvas><span class="badge bg-success w-100 mt-1">P. Boliviana</span></div>
+                    <div class="char-card" onclick="openLevelSelection('rebelde')"><canvas id="preview-rebelde" width="100" height="150"></canvas><span class="badge bg-danger w-100 mt-1">Rebelde</span></div>
+                    <div class="char-card" onclick="openLevelSelection('cholita')"><canvas id="preview-cholita" width="100" height="150"></canvas><span class="badge bg-info text-dark w-100 mt-1">Cholita</span></div>
+                    <div class="char-card" onclick="openLevelSelection('poncho_j')"><canvas id="preview-poncho_j" width="100" height="150"></canvas><span class="badge bg-dark w-100 mt-1 border border-danger" style="color: #f44;">Poncho Rojo</span></div>
+                    <div class="char-card" onclick="openLevelSelection('cob_j')"><canvas id="preview-cob_j" width="100" height="150"></canvas><span class="badge bg-secondary w-100 mt-1">C.O.B.</span></div>
+                    <div class="char-card" onclick="openLevelSelection('evo_j')"><canvas id="preview-evo_j" width="100" height="150"></canvas><span class="badge bg-black w-100 mt-1 border border-light" style="color: #fff;">E. Gonzalez</span></div>
+                    <div class="char-card" onclick="openLevelSelection('rodrigo')"><canvas id="preview-rodrigo" width="100" height="150"></canvas><span class="badge bg-light text-dark w-100 mt-1">Presidente</span></div>
+                </div>
+            </div>
+
+            <div class="game-overlay d-none bg-black" id="level-selection-screen" style="background: radial-gradient(circle, #051a05 0%, #000 100%);">
+                <div class="container-fluid h-100 d-flex flex-column py-3">
+                    <div class="d-flex justify-content-between align-items-center mb-4 px-4 border-bottom border-success border-opacity-50 pb-2">
+                        <div class="text-start">
+                            <h2 class="title-white h4 m-0 fw-bold" style="letter-spacing: 0.3rem; color: #0f0;">CENTRO DE MANDO ESTRATÉGICO</h2>
+                            <span class="text-success small fw-bold" style="font-size: 0.5rem;">BOLIVIA_OPERATIONS_V1.7</span>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 d-flex align-items-center justify-content-center">
+                        <div class="row g-3 w-100 px-3 justify-content-center" style="max-width: 900px;">
+                            <div class="col-6 col-md-3"><button class="btn btn-dark w-100 p-3 border-2 border-info shadow-lg" onclick="finalizeSelection(null, 1)" style="min-height: 120px; background: rgba(0, 255, 255, 0.1);"><span class="fs-2 mb-1">🏔️</span><br><span style="font-size: 0.7rem; font-weight: 900;">LA PAZ</span></button></div>
+                            <div class="col-6 col-md-3"><button class="btn btn-dark w-100 p-3 border-2 border-danger shadow-lg" onclick="finalizeSelection(null, 2)" style="min-height: 120px; background: rgba(255, 0, 0, 0.1);"><span class="fs-2 mb-1">🏗️</span><br><span style="font-size: 0.7rem; font-weight: 900;">EL ALTO</span></button></div>
+                            <div class="col-6 col-md-3"><button class="btn btn-dark w-100 p-3 border-2 border-success shadow-lg" onclick="finalizeSelection(null, 3)" style="min-height: 120px; background: rgba(0, 255, 0, 0.1);"><span class="fs-2 mb-1">🌳</span><br><span style="font-size: 0.7rem; font-weight: 900;">COCHABAMBA</span></button></div>
+                            <div class="col-6 col-md-3"><button class="btn btn-dark w-100 p-3 border-2 border-warning shadow-lg" onclick="finalizeSelection(null, 4)" style="min-height: 120px; background: rgba(255, 255, 0, 0.1);"><span class="fs-2 mb-1">🌴</span><br><span style="font-size: 0.7rem; font-weight: 900;">SANTA CRUZ</span></button></div>
+                        </div>
+                    </div>
+                    <div class="mt-3"><button class="btn btn-outline-light btn-sm rounded-pill px-5" onclick="document.getElementById('level-selection-screen').classList.add('d-none'); document.getElementById('char-selection-screen').classList.remove('d-none');" style="font-size: 0.7rem;">[ CANCELAR ]</button></div>
+                </div>
+            </div>
+
+            <div class="game-overlay d-none bg-black bg-opacity-90" id="shop-screen">
+                <h2 class="title-white h5 mb-3 text-warning fw-bold">ARMERÍA DE LA RESISTENCIA</h2>
+                <div class="stat-badge border-warning fs-5 p-2 mb-3">💰 $<span id="shop-money">0</span></div>
+                <div class="row g-2 w-100 px-4" style="max-width: 600px;">
+                    <div class="col-6"><button class="btn btn-outline-info w-100 py-2" onclick="buyItem('ammo')">MUNICIÓN +20 ($50)</button></div>
+                    <div class="col-6"><button class="btn btn-outline-success w-100 py-2" onclick="buyItem('health')">BOTIQUÍN +25 HP ($30)</button></div>
+                    <div class="col-6"><button class="btn btn-outline-danger w-100 py-2" onclick="buyItem('armor')">CHALECO DEF+ ($100)</button></div>
+                    <div class="col-6"><button class="btn btn-outline-warning w-100 py-2" onclick="buyItem('damage')">BALA DAÑO+ ($150)</button></div>
+                </div>
+                <button class="btn btn-success mt-4 px-5 rounded-pill fw-bold" onclick="closeShop()">CONTINUAR MISIÓN</button>
+            </div>
+
+            <div class="game-overlay d-none bg-danger bg-opacity-25" id="death-screen">
+                <h2 class="display-6 fw-bold text-danger mb-3">MISIÓN FALLIDA</h2>
+                <button class="btn btn-danger btn-sm rounded-pill px-4" onclick="location.reload()">REINTENTAR</button>
+            </div>
+
+            <div class="game-overlay d-none bg-black overflow-auto" id="win-screen" style="z-index: 1000; padding: 15px;">
+                <div class="container text-center text-white p-4" style="max-width: 750px; background: rgba(0,0,0,0.8); border: 2px solid #00ff00; border-radius: 15px;">
+                    <h2 class="text-success fw-bold mb-3" style="font-size: 1.5rem;">REBELIÓN 2026 - VICTORIA</h2>
+                    <p class="mb-4">Este juego fue creado gracias a los bloqueos infinitos que nos dieron tiempo para programar.</p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6 text-start">
+                            <h6 class="text-info fw-bold">HASHWAR TECHNOLOGIES</h6>
+                            <p class="small">Soberanía tecnológica boliviana. Tu apoyo financia el desarrollo nacional.</p>
+                            <a href="https://wa.me/59162448181" target="_blank" class="btn btn-warning btn-sm w-100">ENVIAR COMPROBANTE</a>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="bg-white p-2 rounded" onclick="openLargeQR()">
+                                <img src="QR.jpeg" alt="QR PAGO" style="width: 120px; height: 120px;">
+                                <p class="text-dark fw-bold m-0" style="font-size: 0.5rem;">[ CLIC PARA AMPLIAR - 10 Bs ]</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-center gap-3 border-top pt-3">
+                        <div id="save-score-section" class="d-flex gap-2">
+                            <input type="text" id="player-name-input" class="form-control form-control-sm bg-dark text-white border-success" placeholder="Alias" style="width: 120px;">
+                            <button class="btn btn-success btn-sm" onclick="saveGameScore()">GUARDAR</button>
+                        </div>
+                        <button class="btn btn-outline-light btn-sm px-4" onclick="location.reload()">REINTENTAR</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="large-qr-overlay" class="d-none" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; display: flex; justify-content: center; align-items: center;" onclick="closeLargeQR()">
+                <div class="bg-white p-3 rounded text-center">
+                    <img src="QR.jpeg" alt="QR PAGO AMPLIADO" style="width: 250px; height: auto;">
+                    <p class="text-dark fw-bold mt-2">Toca para cerrar</p>
+                </div>
+            </div>
+
+        </div> <!-- Fin canvas-container -->
+
+        <div class="mobile-controls" id="touch-controls">
+            <div class="ctrl-group">
+                <div class="d-flex gap-3">
+                    <div class="ctrl-btn" id="btn-left">◀</div>
+                    <div class="ctrl-btn" id="btn-right">▶</div>
+                </div>
+                <div class="d-flex gap-3">
+                    <div class="ctrl-btn bg-danger border-danger" id="btn-shoot">🔥</div>
+                    <div class="ctrl-btn bg-primary border-primary" id="btn-jump">⬆</div>
+                </div>
+            </div>
+        </div>
+    </div> <!-- Fin game-wrapper -->
+
+    <script src="game.js"></script>
+    <script>
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.getElementById('touch-controls').style.display = 'flex';
+        const touchEvents = { 'btn-left': 'ArrowLeft', 'btn-right': 'ArrowRight', 'btn-jump': 'Space', 'btn-shoot': 'KeyX' };
+        Object.entries(touchEvents).forEach(([id, code]) => {
+            const btn = document.getElementById(id);
+            if (btn) {
+                btn.addEventListener('touchstart', (e) => { 
+                    e.preventDefault(); 
+                    keys[code] = true; 
+                    if (code === 'KeyX') window.dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyX'})); 
+                });
+                btn.addEventListener('touchend', (e) => { 
+                    e.preventDefault(); 
+                    keys[code] = false; 
+                });
+            }
+        });
+    </script>
+</body>
+</html>
